@@ -198,6 +198,45 @@ class StrydAPI:
         except requests.exceptions.RequestException:
             return None
     
+    def get_planned_workouts(self, days_ahead: int = 30, days_back: int = 7) -> List[Dict]:
+        """
+        Get planned workouts from the training calendar.
+
+        Fetches the calendar endpoint with a date range spanning from
+        *days_back* days ago to *days_ahead* days in the future and returns
+        the ``workouts`` list.
+
+        Args:
+            days_ahead: Number of days into the future to look.
+            days_back:  Number of days into the past to include (useful for
+                        matching recently-completed runs to their plan).
+
+        Returns:
+            List of planned-workout dictionaries as returned by the Stryd API.
+        """
+        if not self.session_id:
+            self.authenticate()
+
+        end_date = datetime.datetime.now() + datetime.timedelta(days=days_ahead)
+        start_date = datetime.datetime.now() - datetime.timedelta(days=days_back)
+
+        headers = {"Authorization": f"Bearer: {self.session_id}"}
+        url = f"{self.BASE_URL}/api/v1/users/calendar"
+        params = {
+            "srtDate": start_date.strftime("%m-%d-%Y"),
+            "endDate": end_date.strftime("%m-%d-%Y"),
+            "sortBy": "StartDate",
+        }
+
+        response = requests.get(url, headers=headers, params=params)
+        if response.status_code != 200:
+            raise Exception(
+                f"Failed to fetch calendar: {response.status_code} - {response.text}"
+            )
+
+        data = response.json()
+        return data.get("workouts", [])
+
     def get_activity_details(self, activity_id: str) -> Optional[Dict]:
         """
         Get detailed information for a specific activity
